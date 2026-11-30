@@ -7,7 +7,9 @@ menus left hidden in the game. Patch it in your browser with the
 ## What it changes
 
 - **Developer mode on.** The game clears its developer flag (`$1000C4`) at start-up and never sets it; the patch
-  sets it to 1. Found by Sudden Desu, whose MAME cheat does the same thing.
+  sets it to 1. Found by Sudden Desu ([@suddendesu](https://x.com/suddendesu) on x.com), whose MAME cheat does the
+  same thing. I don't take credit for this finding: I just wanted to make it accessible to everyone with this
+  romhack.
   - **TEST SELECT** - press Start on the title screen and choose DEVELOPER MENU (the original's hold-A shortcut
     is gone): GAME (stage select, 1-8; every stage starts straight away, stage 1 too - the original sent it through
     the home console's MODE SELECT), MOVE, FIX (the fix layer's pattern test), an unnamed option (straight

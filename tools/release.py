@@ -93,6 +93,9 @@ def readme(system, version, contents, steps, trouble, private=False):
               " them." if private else
               "This package was made from your own copy of the game, in your browser. It contains the game's data:"
               " please don't share it - point people to the patcher instead."), "",
+             "CREDIT", "",
+             "  The developer mode was found by Sudden Desu (@suddendesu on x.com). I don't take credit for this",
+             "  finding: I just wanted to make it accessible to everyone with this romhack.", "",
              "WHAT'S IN IT", ""]
     lines += ["  %s" % c for c in contents]
     lines += ["", "HOW TO PLAY IT", ""]
@@ -118,7 +121,8 @@ def readme(system, version, contents, steps, trouble, private=False):
     lines += ["  - %s" % t for t in trouble]
     lines += ["", "Found a problem? Please report it on the %s page, with a screenshot if you can." % NAME, "",
               "Andro Dunos (c) 1992 Visco. %s is an unofficial fan project by Loren Vanderbilt III, not affiliated"
-              " with or endorsed by Visco or SNK. The developer mode was found by Sudden Desu." % NAME, ""]
+              " with or endorsed by Visco or SNK. The developer mode was found by Sudden Desu (@suddendesu on x.com)." % NAME,
+              ""]
     return "\n".join(_wrap(l) for l in lines)
 
 
