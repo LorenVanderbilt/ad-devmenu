@@ -1,0 +1,13 @@
+# Original game data and BIOS files - never committed, only the patches are
+roms/
+# Build and release output
+build/
+dist/
+.DS_Store
+__pycache__/
+# MAME writes these next to wherever it is run
+cfg/
+nvram/
+snap/
+sta/
+recordings/
