@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make the release files from the last build: the web patcher, xdelta patches, and ready-to-copy packages.
 
-    python3 tools/release.py [--name ad-devmenu-1.0] [--version "1.0"] [--publish]
+    python3 tools/release.py [--name ad-devmenu-1.1] [--version "1.1"] [--publish]
 
 Run tools/build.py first. Everything goes in dist/<name>/ (git-ignored):
 
@@ -80,43 +80,66 @@ POCKET_JSON = {                     # Mazamars312's Neo Geo core: the same shape
 MERGE_GAP = 32                      # patch runs closer than this are stored as one
 
 
+MENUS = [   # what the developer menus do: the players' READMEs and the patch kit's (worked out from the code)
+    "  On the title screen, press Start: START GAME plays the game as usual, DEVELOPER MENU opens",
+    "  TEST SELECT. Left / right to pick, A or Start to choose, B to go back.",
+    "",
+    "  TEST SELECT (up / down to pick, A to choose, B to go back a step)",
+    "    GAME          Stage select: starts a normal game at the stage you pick (1-8).",
+    "    MOVE          Stage select for a test run: the chosen stage without its scrolling scenery,",
+    "                  so mostly one big enemy on its own (stage 3: its boss, the brain). Not always",
+    "                  the stage's boss; colours can be wrong, and some picks show nothing.",
+    "    FIX           The game's text graphics, 256 tiles at a time. Down / Up page; B leaves.",
+    "    (unnamed)     Starts stage 2 at its end: straight into its final boss.",
+    "    ENDING        The staff roll, then a soft reset to the logo and title.",
+    "",
+    "  GAME MODE SELECT (in a game, press Start; B goes back a step, and closes it)",
+    "    POWER LEVEL   Sets both players' weapons: NORMAL to the level picked (1-7), FINTREL, HOMING",
+    "                  and ROLLING to the same but no higher than 5.",
+    "    ENEMY LEVEL   Sets both players' rank, the game's hidden difficulty score (below).",
+    "    SUB OPTION    MUTEKI: invincibility, on or off.",
+    "                  ATARI: nothing (nothing in the game reads it).",
+    "                  SOUND RESET: restarts the sound system and the current music.",
+    "                  PAUSE C.PAD: player 2's C button then freezes the game; press it again to",
+    "                  carry on.",
+    "                  DEMO WRITE!: records your play into the attract demo's data, which is in ROM:",
+    "                  it only worked on Visco's development hardware. Nothing is saved here.",
+    "    GAME MODE     Difficulty: EASY, NORMAL, HARD or VERY HARD!.",
+    "    SOFT RESET    Restarts the game.",
+    "    ......        Nothing.",
+    "",
+    "  Rank rises as you collect power-ups and by 2 for each stage cleared, and drops by 4 when you",
+    "  die. The game turns it into an enemy level from 0 to 39: the higher player's rank halved, plus 4",
+    "  on HARD or 8 on VERY HARD, at least twice the stages cleared (up to 7), capped at 39 (EASY skips",
+    "  the \"at least\"). The number at the top right of the screen during play is that enemy level.",
+    "",
+    "  Both work on the home console (AES) and the arcade (MVS). On the arcade, insert a coin before",
+    "  Start on the title screen; going to the developer menu uses that credit."
+]
+CREDIT = ["  The developer mode was found by Sudden Desu (@suddendesu on x.com). I don't take credit for this",
+          "  finding: I just wanted to make it accessible to everyone with this romhack."]
+
+
 def readme(system, version, contents, steps, trouble, private=False):
     """A package's README.txt: what it is, what's in it, where it goes, what to do if it doesn't work."""
     rule = "=" * 70
     lines = ["%s - %s - %s" % (NAME, version, system), rule, "",
              "Andro Dunos Dev Menu switches on the developer menus left hidden in Andro Dunos (Visco, 1992), the",
              "Neo Geo shooter: a stage select, test modes, the ending, and options in the middle of a game. Press",
-             "Start on the title screen to choose between the game and the developer menu. The attract loop goes",
-             "straight from the Visco logo to the title screen.",
+             "Start on the title screen (or during the attract demo) to choose between the game and the developer",
+             "menu.",
              "",
              ("These files were patched for testing on your own devices. They contain the game's data: don't share"
               " them." if private else
               "This package was made from your own copy of the game, in your browser. It contains the game's data:"
               " please don't share it - point people to the patcher instead."), "",
-             "CREDIT", "",
-             "  The developer mode was found by Sudden Desu (@suddendesu on x.com). I don't take credit for this",
-             "  finding: I just wanted to make it accessible to everyone with this romhack.", "",
-             "WHAT'S IN IT", ""]
+             "CREDIT", ""] + CREDIT + ["", "WHAT'S IN IT", ""]
     lines += ["  %s" % c for c in contents]
     lines += ["", "HOW TO PLAY IT", ""]
     for i, step in enumerate(steps):                    # (a step's later lines: a command, a note, under it)
         first, *more = step.split("\n")
         lines += ["  %d. %s" % (i + 1, first)] + ["     " + m for m in more]
-    lines += ["", "THE DEVELOPER MENUS", "",
-              "  On the title screen, press Start: START GAME plays the game as usual, DEVELOPER MENU opens",
-              "  TEST SELECT. Left / right to pick, A or Start to choose, B to go back.",
-              "",
-              "  TEST SELECT       up / down to pick, A to choose, B to go back a step:",
-              "                    GAME     stage select: start a game at any of the 8 stages",
-              "                    MOVE     a second list of the 8 stages",
-              "                    FIX      the fix layer's pattern test (the game's text and font)",
-              "                    (blank)  an unnamed option: straight into a boss fight",
-              "                    ENDING   the ending",
-              "  GAME MODE SELECT  in a game, press Start: power level, enemy level, sub option, game mode and a",
-              "                    soft reset. B goes back a step, and closes it.",
-              "",
-              "  Both work on the home console (AES) and the arcade (MVS). On the arcade, insert a coin before",
-              "  Start on the title screen; going to the developer menu uses that credit."]
+    lines += ["", "THE DEVELOPER MENUS", ""] + MENUS
     lines += ["", "IF SOMETHING'S WRONG", ""]
     lines += ["  - %s" % t for t in trouble]
     lines += ["", "Found a problem? Please report it on the %s page, with a screenshot if you can." % NAME, "",
@@ -171,7 +194,7 @@ def packages(version, private=False):
              " your neogeo.zip. Choose another (RetroArch's log lists the ones it found).",
              "\"Romset is unknown\": %s.dat isn't in the same folder as %s.zip, or the FinalBurn Neo core is older"
              " than mid-2024. Update it with Online Updater > Update Installed Cores." % (fb, fb),
-             "Not tested in RetroArch yet: it should work, but please report how it goes."]),
+             "Tested on a Retroid Pocket (RetroArch, FinalBurn Neo)."]),
         pkg("mame", "MAME", "On a computer: Windows, Mac, Linux",
             "AndroDunosDevMenu-MAME.zip",
             [["addevmenu/androdun.zip", "zip", GAME_FILES], ["addevmenu/neogeo.xml", "list", None]],
@@ -376,8 +399,8 @@ def build_package(pkg, built, dark_built, texts):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--name", default="ad-devmenu-1.0")
-    ap.add_argument("--version", default="1.0")
+    ap.add_argument("--name", default="ad-devmenu-1.1")
+    ap.add_argument("--version", default="1.1")
     ap.add_argument("--publish", action="store_true", help="also write this release's data into ../neogeo-patcher "
                     "(games/%s/patchdata.js), the live page's - only for a release going out" % GAME_ID)
     args = ap.parse_args()
@@ -422,7 +445,8 @@ def main():
     js = patch_data(original, built, args.version, packages(args.version))
     ngpatcher.page_copy(GAME_ID, js, web)
     write_zip(os.path.join(out, "%s_patch_kit.zip" % args.name),
-              ngpatcher.kit(GAME_ID, js, args.version, packages(args.version), patches))
+              ngpatcher.kit(GAME_ID, js, args.version, packages(args.version), patches,
+                            ["CREDIT", ""] + CREDIT + ["", "THE DEVELOPER MENUS", ""] + MENUS + [""]))
     if args.publish:
         print("published: %s" % ngpatcher.publish(GAME_ID, js))
     shutil.rmtree(work)

@@ -38,8 +38,8 @@ FILES = {   # MAME's name: (size, crc32) of the original - MAME 0.289's androdun
     "049-c2.c2": (0x100000, "b17024f7"),
 }
 
-START_MENU, TEST_BACK, B_RELEASE, MODE_REDRAW, CLEAR_RECT, MODE_OPEN, STAGE1_DIRECT = \
-    0x33400, 0x33600, 0x33640, 0x33680, 0x33780, 0x337C0, 0x337D0      # the new code's addresses (CODE below)
+START_MENU, TEST_BACK, B_RELEASE, MODE_REDRAW, CLEAR_RECT, MODE_OPEN, STAGE1_DIRECT, ENDING_TITLE, A_RELEASE = \
+    0x33400, 0x33600, 0x33640, 0x33680, 0x33780, 0x337C0, 0x337D0, 0x337E0, 0x337F0      # the new code (CODE)
 
 # The patches: (name, address, expected bytes, new bytes, why). All in 049-p1.p1 (0x000000-0x07FFFF).
 PATCHES = [
@@ -49,10 +49,6 @@ PATCHES = [
      "an unnamed option, ENDING; originally held A on the title, now DEVELOPER MENU in start-menu) and GAME MODE "
      "SELECT in a game (originally Select on the AES and Start on the MVS; now Start on both, start-pause). "
      "The same as Sudden Desu's MAME cheat (2026), which found it."),
-    ("no-demo", 0xAAC, "4EB9 0000 0FA6", "4E71 4E71 4E71",
-     "The attract loop goes from the VISCO logo straight to the title screen: the call to the demo (jsr $FA6, "
-     "between the logo at $9C42 and the title at $B43C) becomes three nops. The demo never plays; the title's "
-     "background is black, as the demo's stage used to show behind it."),
     ("start-menu", 0xB566, "33FC 0005 0010 0190", "4EB9 %08X 4E71" % START_MENU,
      "Start on the title screen offers START GAME / DEVELOPER MENU. Every way the title starts a game (1P or 2P "
      "Start, the BIOS's start on the MVS) ends at $B566: move.w #5,$100190 (the game's first mode) then jmp $F02. "
@@ -73,9 +69,15 @@ PATCHES = [
      "B in the developer menus waits for B to be let go (as A already does): the menu routine ($36EA) returned on "
      "B at once, so the menu it went back to saw B still held and backed out too. Its sound call becomes a call to "
      "b-release in CODE."),
+    ("menu-a-release", 0x37D2, "4EB9 0000 39EA", "4EB9 %08X" % A_RELEASE,
+     "No white line across the screen after a choice in the developer menus (seen on a real Neo Geo, e.g. picking a "
+     "stage). The menu routine ($36EA) waits with interrupts off, so a vblank interrupt comes due while you choose; "
+     "the next code to turn interrupts on (the game start's $2732) then took it in the middle of the picture, and the "
+     "vblank handler's colour copy streaked the screen. The menu's wait for A to be let go becomes a-release in "
+     "CODE, which also drops that stale interrupt (b-release does the same for B)."),
     ("test-back", 0x763C, "4EB9 0000 7648", "4EB9 %08X" % TEST_BACK,
-     "B in a TEST SELECT sub-menu (stage select, MOVE, FIX) goes back to TEST SELECT, not to the title: the call "
-     "to the option's handler becomes test-back in CODE."),
+     "B in a TEST SELECT sub-menu (stage select, MOVE, FIX) goes back to TEST SELECT, not to the title (ENDING ends "
+     "with a soft reset to the logo and title): the call to the option's handler becomes test-back in CODE."),
     ("mode-redraw", 0x7212, "41F9 0000 745A", "4EB9 %08X" % MODE_REDRAW,
      "B in a GAME MODE SELECT sub-menu (POWER, ENEMY, OPTION, GAME) goes back to the main list, which the game "
      "redrew over the sub-menu's box, leaving its right side on screen. The main list's first instruction (lea of "
@@ -92,7 +94,8 @@ PATCHES = [
      "skips it when no player is in play ($100000 / $100001: set by a Start on the title, left clear by stage "
      "select)."),
     ("logo-start", 0xB4B6, "6700 00AE", "6700 FF84",
-     "Start during the VISCO logo shows the title before the START GAME / DEVELOPER MENU choice. The game sends that "
+     "Start during the VISCO logo or the attract demo shows the title before the START GAME / DEVELOPER MENU choice. "
+     "The game sends that "
      "Start ($B12A) to $B48E, which went straight to the game start at $B566 (without drawing the title) when "
      "$10FDDA is 0; it now branches to the title ($B43C) instead, whose loop sees the Start and opens the menu."),
 ]
@@ -106,6 +109,7 @@ PUT_CHAR = 0x398C       # one character d0 at fix address ($100100) (column * 32
 SOUND = 0x3B6E          # play sound d0; $60 is the menus' cursor move
 WAIT_AB_UP = 0x39EA     # wait until A and B are released
 CLEAR_FIX = 0x37FC      # clear the fix layer
+IRQ_ACK, IRQ_VBLANK = 0x3C000C, 4   # LSPC interrupt acknowledge: bit 2 clears a pending vblank interrupt
 TITLE = 0xB43C          # the title screen (resets the stack)
 TEST_SELECT = 0x75D4    # the developer menu (holding A on the title opened it in the original)
 MENU_ROW = 19           # the row of "PRESS 1P OR 2P START" (columns 9-28), which the menu replaces
@@ -187,12 +191,16 @@ blank_text:
         .byte   0, 0xFF
 """, "the title's START GAME / DEVELOPER MENU choice (called from the start-menu hook)"),
     ("test-back", TEST_BACK, f"""
-        move.w  %d0,-(%sp)              | the option: 1 GAME, 2 MOVE, 3 FIX ...
-        jsr     0x7648                  | the chosen TEST SELECT option: returns on B (or when FIX ends)
-        cmpi.w  #3,(%sp)+
+        move.w  %d0,-(%sp)              | the option: 1 GAME, 2 MOVE, 3 FIX, 5 ENDING
+        jsr     0x7648                  | the chosen TEST SELECT option: returns on B, or when FIX / ENDING ends
+        move.w  (%sp)+,%d0
+        cmpi.w  #5,%d0
+        bne.s   2f
+        jmp     {ENDING_TITLE:#x}       | ENDING: a soft reset, to the title
+2:      cmpi.w  #3,%d0
         bne.s   1f
         jsr     {CLEAR_FIX:#x}          | FIX: its pattern fills the screen
-        jmp     {TEST_SELECT:#x}
+        bra.s   3f
 1:      move.w  #{23 * 32 + 13:#x},%d0       | GAME / MOVE: only the part of their box (columns 16-31, rows 13-23)
         moveq   #23 - 13,%d2            | outside TEST SELECT's (7-22 x 11-18), which is drawn again over the
         moveq   #31 - 23,%d3            | rest; clearing the whole fix layer blanked the screen for a frame
@@ -201,12 +209,19 @@ blank_text:
         moveq   #23 - 19,%d2            | VISCO GAMES (fix text, rows 20-22), so none of it stays
         moveq   #22 - 7,%d3
         jsr     {CLEAR_RECT:#x}
-        jmp     {TEST_SELECT:#x}
+3:      jmp     {TEST_SELECT:#x}
 """, "TEST SELECT again after one of its options returns (called from the test-back hook)"),
     ("b-release", B_RELEASE, f"""
         jsr     {SOUND:#x}              | what the hook replaced (d0 is saved around it)
-        jmp     {WAIT_AB_UP:#x}
+        jsr     {WAIT_AB_UP:#x}
+        move.w  #{IRQ_VBLANK:#x},{IRQ_ACK:#x}   | drop the vblank interrupt that came due while the menu waited
+        rts                             | (see menu-a-release)
 """, "B in the developer menus waits for its release (called from the menu-b-release hook)"),
+    ("a-release", A_RELEASE, f"""
+        jsr     {WAIT_AB_UP:#x}         | what the hook replaced: wait for A to be let go
+        move.w  #{IRQ_VBLANK:#x},{IRQ_ACK:#x}   | then drop the vblank interrupt that came due while the menu waited,
+        rts                             | so it isn't taken mid-picture when interrupts come back on
+""", "A in the developer menus: no stale vblank afterwards (called from the menu-a-release hook)"),
     ("mode-redraw", MODE_REDRAW, f"""
         cmpi.w  #-1,%d1                 | back from a sub-menu on B?
         beq.s   back
@@ -261,6 +276,11 @@ main_tiles:                             | the main list's columns 15-20, rows 9-
         rts                             | no: stage select's stage 1, so no MODE SELECT
 1:      jmp     0xC5BC                  | what the hook replaced
 """, "MODE SELECT only for a game started from the title (called from the stage1-direct hook)"),
+    ("ending-title", ENDING_TITLE, f"""
+        jmp     0x1B70                  | the game's soft reset (GAME MODE SELECT's SOFT RESET): VISCO logo, then
+                                        | the title. Going straight to the title ($B43C), as the original did,
+                                        | left the ending's white backdrop ($0FFF) and a column of its sprites
+""", "after TEST SELECT's ENDING, a soft reset (called from test-back)"),
     ("clear-rect", CLEAR_RECT, """
         movem.l %d0-%d3,-(%sp)          | blank fix tiles ($00FF) in a rectangle: d0 = top left (column * 32 + row,
                                         | the game's text coordinates: a box ($34E2) x0, y0, x1, y1 covers columns
