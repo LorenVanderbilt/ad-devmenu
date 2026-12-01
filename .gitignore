@@ -11,3 +11,5 @@ nvram/
 snap/
 sta/
 recordings/
+# Local to-do list - never committed
+TODO.md
